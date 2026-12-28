@@ -12,22 +12,23 @@ FROM python:3.11-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app \
     PORT=8000 \
-    FRONTEND_DIST_DIR=/app/backend/static
+    FRONTEND_DIST_DIR=/app/static
 
 WORKDIR /app
 
 # Install Python dependencies first for better Docker layer caching.
-COPY backend/requirements.txt ./backend/requirements.txt
+COPY backend/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir -r backend/requirements.txt
+    && pip install --no-cache-dir -r requirements.txt
 
-# Copy backend code and the compiled React bundle into backend/static.
-COPY backend/ ./backend/
-COPY --from=frontend-build /app/frontend/dist ./backend/static
+# Copy backend code into /app (main.py at /app/main.py).
+COPY backend/ ./
 
-# uvicorn main:app resolves backend/main.py directly from WORKDIR /app/backend.
-WORKDIR /app/backend
+# Copy the built React bundle into /app/static.
+COPY --from=frontend-build /app/frontend/dist /app/static
+
 EXPOSE 8000
 
 CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000}"]
