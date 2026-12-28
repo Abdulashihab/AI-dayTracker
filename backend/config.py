@@ -51,6 +51,20 @@ def _normalize_map_key(key: str) -> str:
     return value
 
 
+def _resolve_frontend_dist() -> Path:
+    """Locate the compiled React bundle: explicit env, local dist, or Docker static."""
+    override = os.getenv("FRONTEND_DIST_DIR")
+    if override:
+        return Path(override).resolve()
+    docker_static = BASE_DIR / "backend" / "static"
+    local_dist = BASE_DIR / "frontend" / "dist"
+    for candidate in (local_dist, docker_static):
+        if (candidate / "index.html").is_file():
+            return candidate.resolve()
+    # Docker containers always place the built bundle in backend/static.
+    return docker_static.resolve()
+
+
 def parse_admin_telegram_map(raw: str | None) -> dict[str, str]:
     """Parse ADMIN_TELEGRAM_MAP JSON: {"+919876543210": "123456789"}."""
     if not raw:
@@ -97,11 +111,11 @@ class Settings:
         os.getenv("ADMIN_TELEGRAM_MAP")
     )
 
-    # SMTP Email OTP
+    # SMTP Email OTP (SMTP_PASS is the Render-friendly alias for SMTP_PASSWORD)
     SMTP_HOST: str = os.getenv("SMTP_HOST", "")
     SMTP_PORT: int = _get_int("SMTP_PORT", 587)
     SMTP_USER: str = os.getenv("SMTP_USER", "")
-    SMTP_PASSWORD: str = os.getenv("SMTP_PASSWORD", "")
+    SMTP_PASSWORD: str = os.getenv("SMTP_PASS") or os.getenv("SMTP_PASSWORD", "")
     SMTP_FROM: str = os.getenv("SMTP_FROM", os.getenv("SMTP_USER", ""))
     SMTP_USE_TLS: bool = _get_bool("SMTP_USE_TLS", True)
 
@@ -114,11 +128,9 @@ class Settings:
     OPENROUTER_SITE_URL: str = os.getenv("OPENROUTER_SITE_URL", "https://ai-daytracker.onrender.com")
     OPENROUTER_APP_NAME: str = os.getenv("OPENROUTER_APP_NAME", "AI DayTracker")
 
-    # Web / static frontend
+    # Web / static frontend: prefer frontend/dist locally, backend/static in Docker
     CORS_ORIGINS: str = os.getenv("CORS_ORIGINS", "*")
-    FRONTEND_DIST_DIR: Path = Path(
-        os.getenv("FRONTEND_DIST_DIR", str(BASE_DIR / "frontend" / "dist"))
-    ).resolve()
+    FRONTEND_DIST_DIR: Path = _resolve_frontend_dist()
 
     @property
     def cors_origin_list(self) -> list[str]:

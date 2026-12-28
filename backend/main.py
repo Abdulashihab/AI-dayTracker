@@ -74,7 +74,7 @@ async def health() -> JSONResponse:
 
 
 # ---------------------------------------------------------------------------
-# Static React SPA serving (when frontend/dist exists)
+# Static React SPA serving (frontend/dist locally, backend/static in Docker)
 # ---------------------------------------------------------------------------
 
 DIST_DIR: Path = settings.FRONTEND_DIST_DIR
@@ -106,6 +106,6 @@ async def serve_spa(full_path: str):
 
     return JSONResponse(
         content={
-            "message": "AI DayTracker API is running. Build frontend/dist to serve the web app."
+            "message": "AI DayTracker API is running. Build frontend/dist (or copy it to backend/static) to serve the web app."
         }
     )

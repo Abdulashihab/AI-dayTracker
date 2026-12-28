@@ -1,0 +1,57 @@
+services:
+  - type: web
+    name: ai-daytracker
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      # --- Core ---
+      - key: APP_ENV
+        value: production
+      - key: MONGO_URI
+        sync: false
+      - key: DB_NAME
+        value: ai_daytracker
+      - key: JWT_SECRET
+        sync: false
+      - key: FRONTEND_DIST_DIR
+        value: /app/backend/static
+      - key: CORS_ORIGINS
+        value: "*"
+
+      # --- AI Magic Quick-Log (OpenRouter) ---
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: OPENROUTER_MODEL
+        value: openai/gpt-4o-mini
+      - key: OPENROUTER_SITE_URL
+        value: https://ai-daytracker.onrender.com
+      - key: OPENROUTER_APP_NAME
+        value: AI DayTracker
+
+      # --- Telegram Bot OTP (admin/whitelisted numbers) ---
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: ADMIN_TELEGRAM_MAP
+        sync: false
+
+      # --- SMTP Email OTP ---
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: SMTP_USE_TLS
+        value: "true"
+
+      # --- Fast2SMS Indian Mobile OTP ---
+      - key: FAST2SMS_API_KEY
+        sync: false
