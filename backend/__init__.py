@@ -1,0 +1,1 @@
+"""AI DayTracker backend package."""

@@ -1,0 +1,18 @@
+# Environment / secrets
+.env
+backend/.env
+
+# Python virtual environments
+venv/
+.venv/
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Frontend dependencies and build output
+node_modules/
+frontend/dist/
+
+# macOS metadata
+.DS_Store
