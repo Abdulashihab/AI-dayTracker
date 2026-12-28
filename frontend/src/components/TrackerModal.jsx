@@ -108,6 +108,11 @@ export default function TrackerModal({ moduleKey, entry = null, onClose, onSaved
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {spec.fields.map((f) => {
               const wide = f.type === 'textarea' || (f.name === 'notes' || f.name === 'meals_summary' || f.name === 'prescription_notes')
+              const selectOptions = f.type === 'select'
+                ? ((f.options || []).includes(values[f.name])
+                  ? (f.options || [])
+                  : [...(f.options || []), values[f.name]]).filter(Boolean)
+                : []
               return (
                 <div key={f.name} className={wide ? 'sm:col-span-2' : ''}>
                   {f.type === 'checkbox' ? (
@@ -132,7 +137,7 @@ export default function TrackerModal({ moduleKey, entry = null, onClose, onSaved
                           required={f.required}
                           className="glass-input capitalize"
                         >
-                          {f.options.map((opt) => (
+                          {selectOptions.map((opt) => (
                             <option key={opt} value={opt} className="bg-[#111827]">{opt}</option>
                           ))}
                         </select>
@@ -147,7 +152,7 @@ export default function TrackerModal({ moduleKey, entry = null, onClose, onSaved
                       ) : (
                         <input
                           type={f.type}
-                          step={f.step}
+                          step={f.type === 'number' ? 'any' : undefined}
                           min={f.min}
                           max={f.max}
                           value={values[f.name] ?? ''}

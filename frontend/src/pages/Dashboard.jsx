@@ -6,6 +6,7 @@ import {
   Briefcase,
   CalendarDays,
   Flame,
+  FolderGit2,
   Footprints,
   HeartPulse,
   Plus,
@@ -41,7 +42,7 @@ import { DutyStudyChart, ExpenseDonutChart, WeightWalkChart } from '../component
 export default function Dashboard({ onQuickAdd, onOpenTracker }) {
   const { user } = useAuth()
   const { overview, loadingOverview, overviewError, refreshKey, refreshOverview } = useData()
-  const [aux, setAux] = useState({ budget: [], fitness: [], walk: [] })
+  const [aux, setAux] = useState({ budget: [], fitness: [], walk: [], projects: [] })
 
   useEffect(() => {
     let active = true
@@ -50,9 +51,15 @@ export default function Dashboard({ onQuickAdd, onOpenTracker }) {
       api.get(`/budget_logs?month=${month}&limit=500`),
       api.get('/fitness_logs?limit=100'),
       api.get('/walk_logs?limit=100'),
+      api.get('/project_logs?limit=500'),
     ])
-      .then(([budget, fitness, walk]) => {
-        if (active) setAux({ budget: budget || [], fitness: fitness || [], walk: walk || [] })
+      .then(([budget, fitness, walk, projects]) => {
+        if (active) setAux({
+          budget: budget || [],
+          fitness: fitness || [],
+          walk: walk || [],
+          projects: projects || [],
+        })
       })
       .catch(() => {})
     return () => { active = false }
@@ -94,9 +101,11 @@ export default function Dashboard({ onQuickAdd, onOpenTracker }) {
       .map((d) => ({ ...d, label: formatDate(d.date, { day: 'numeric', month: 'short' }) }))
 
     const nextFollowup = (overview?.upcoming_followups || [])[0] || null
+    const weeklyProject = overview?.weekly_project_hours ?? (trend?.project_hours || []).reduce((s, v) => s + Number(v || 0), 0)
+    const activeProjects = new Set((aux.projects || []).filter((p) => p.status === 'in_progress').map((p) => p.project_name)).size
     return {
       weeklyDuty, weeklyStudy, weeklyKm, expenses, expenseTotal,
-      latestWeight, dietScore, progress, nextFollowup,
+      latestWeight, dietScore, progress, nextFollowup, weeklyProject, activeProjects,
     }
   }, [overview, aux])
 
@@ -213,6 +222,17 @@ export default function Dashboard({ onQuickAdd, onOpenTracker }) {
                 sub={derived.nextFollowup ? `${derived.nextFollowup.doctor_name} · ${derived.nextFollowup.hospital_clinic || 'Follow-up'}` : 'No follow-ups coming up'}
                 onClick={() => onOpenTracker('doctor_visits')}
               />
+              <KpiCard
+                icon={FolderGit2}
+                label="Project Works"
+                value={formatNumber(derived.weeklyProject, 1)}
+                unit="hrs / week"
+                badge={`${formatHours(todayTotals.project_hours)} today`}
+                color="#60A5FA"
+                accentClass="from-blue-500/30"
+                sub={`${derived.activeProjects} active project${derived.activeProjects === 1 ? '' : 's'} · Build & ship consistently`}
+                onClick={() => onOpenTracker('project_logs')}
+              />
             </div>
           </section>
 
@@ -234,12 +254,12 @@ export default function Dashboard({ onQuickAdd, onOpenTracker }) {
             <div className="glass-card p-5">
               <div className="mb-4 flex items-center justify-between">
                 <div>
-                  <h3 className="font-display text-sm font-bold text-white">Duty vs. Study Hours</h3>
-                  <p className="text-[11px] text-slate-500">Last 7 days · Area = duty, Bars = study</p>
+                  <h3 className="font-display text-sm font-bold text-white">Duty vs. Study vs. Project Hours</h3>
+                  <p className="text-[11px] text-slate-500">Last 7 days · Area = duty, Green = study, Blue = projects</p>
                 </div>
                 <TrendingUp className="h-4 w-4 text-indigo-400" />
               </div>
-              <DutyStudyChart trend={overview.trend_7d} />
+              <DutyStudyChart trend={overview.trend_7d} showProject />
             </div>
 
             <div className="glass-card p-5 lg:col-span-2">
@@ -260,7 +280,7 @@ export default function Dashboard({ onQuickAdd, onOpenTracker }) {
               <h2 className="font-display text-sm font-bold uppercase tracking-wider text-slate-400">Quick Access Trackers</h2>
               <span className="text-[11px] text-slate-500">Tap to view or add entries</span>
             </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7">
               {MODULE_ORDER.map((key) => {
                 const m = MODULES[key]
                 const Icon = m.icon

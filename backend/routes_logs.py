@@ -3,6 +3,7 @@
 import asyncio
 import calendar
 import logging
+import re
 from dataclasses import dataclass
 from datetime import date as DateType
 from datetime import datetime, timedelta, timezone
@@ -151,6 +152,24 @@ class DoctorVisitUpdate(BaseLogIn):
     next_followup_date: DateType | None = None
 
 
+class ProjectLogIn(BaseLogIn):
+    date: DateType
+    project_name: str = Field(..., min_length=1)
+    hours: float = Field(default=0, ge=0, le=24)
+    task_summary: str | None = None
+    status: Literal["in_progress", "completed", "blocked"] = "in_progress"
+    repo_or_link: str | None = None
+
+
+class ProjectLogUpdate(BaseLogIn):
+    date: DateType | None = None
+    project_name: str | None = None
+    hours: float | None = Field(default=None, ge=0, le=24)
+    task_summary: str | None = None
+    status: Literal["in_progress", "completed", "blocked"] | None = None
+    repo_or_link: str | None = None
+
+
 @dataclass(frozen=True)
 class ModuleSpec:
     name: str
@@ -168,6 +187,9 @@ MODULES: dict[str, ModuleSpec] = {
     "fitness_logs": ModuleSpec("fitness_logs", "Fitness & diet", FitnessLogIn, FitnessLogUpdate, "date"),
     "doctor_visits": ModuleSpec(
         "doctor_visits", "Doctor visit", DoctorVisitIn, DoctorVisitUpdate, "visit_date"
+    ),
+    "project_logs": ModuleSpec(
+        "project_logs", "Project work", ProjectLogIn, ProjectLogUpdate, "date"
     ),
 }
 
@@ -187,6 +209,15 @@ def prepare_document(data: dict, user_id: str, spec: ModuleSpec) -> dict:
     return doc
 
 
+def _text_fields(spec: ModuleSpec) -> list[str]:
+    fields = []
+    for name, field_info in spec.create_model.model_fields.items():
+        annotation = field_info.annotation
+        if annotation is str or str in (getattr(annotation, "__args__", ()) or ()):
+            fields.append(name)
+    return fields
+
+
 def _build_query(
     user_id: str,
     spec: ModuleSpec,
@@ -194,33 +225,41 @@ def _build_query(
     from_date: DateType | None,
     to_date: DateType | None,
     month: str | None,
+    search: str | None = None,
 ) -> dict:
     query: dict = {"user_id": user_id}
     field = spec.date_field
     if day is not None:
         query[field] = day.isoformat()
-        return query
+    else:
+        date_range: dict = {}
+        if from_date is not None:
+            date_range["$gte"] = from_date.isoformat()
+        if to_date is not None:
+            date_range["$lte"] = to_date.isoformat()
+        if month:
+            if len(month) != 7 or month[4] != "-" or not month[:4].isdigit() or not month[5:].isdigit():
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="month must be in YYYY-MM format.",
+                )
+            year, mon = int(month[:4]), int(month[5:])
+            if not 1 <= mon <= 12:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid month."
+                )
+            date_range["$gte"] = f"{month}-01"
+            date_range["$lte"] = f"{month}-{calendar.monthrange(year, mon)[1]:02d}"
+        if date_range:
+            query[field] = date_range
 
-    date_range: dict = {}
-    if from_date is not None:
-        date_range["$gte"] = from_date.isoformat()
-    if to_date is not None:
-        date_range["$lte"] = to_date.isoformat()
-    if month:
-        if len(month) != 7 or month[4] != "-" or not month[:4].isdigit() or not month[5:].isdigit():
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="month must be in YYYY-MM format.",
-            )
-        year, mon = int(month[:4]), int(month[5:])
-        if not 1 <= mon <= 12:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid month."
-            )
-        date_range["$gte"] = f"{month}-01"
-        date_range["$lte"] = f"{month}-{calendar.monthrange(year, mon)[1]:02d}"
-    if date_range:
-        query[field] = date_range
+    if search and search.strip():
+        pattern = re.escape(search.strip())
+        text_fields = _text_fields(spec)
+        if text_fields:
+            query["$or"] = [
+                {name: {"$regex": pattern, "$options": "i"}} for name in text_fields
+            ]
     return query
 
 
@@ -236,12 +275,13 @@ def register_module_routes(spec: ModuleSpec) -> None:
             from_date: DateType | None = None,
             to_date: DateType | None = None,
             month: str | None = None,
+            search: str | None = Query(default=None, max_length=120),
             limit: int = Query(default=100, ge=1, le=500),
             skip: int = Query(default=0, ge=0),
             current_user: dict = Depends(get_current_user),
         ):
             query = _build_query(
-                current_user["user_id"], module, date_filter, from_date, to_date, month
+                current_user["user_id"], module, date_filter, from_date, to_date, month, search
             )
             cursor = (
                 get_collection(collection_name)
@@ -384,30 +424,39 @@ async def dashboard_overview(
     followup_end = (target + timedelta(days=14)).isoformat()
 
     # Fetch today's entries for all daily modules concurrently.
-    today_work, today_study, today_walk, today_budget, today_fitness, followups = (
-        await asyncio.gather(
-            get_collection("work_logs").find(
-                {"user_id": uid, "date": today_iso}
-            ).to_list(200),
-            get_collection("study_logs").find(
-                {"user_id": uid, "date": today_iso}
-            ).to_list(200),
-            get_collection("walk_logs").find(
-                {"user_id": uid, "date": today_iso}
-            ).to_list(200),
-            get_collection("budget_logs").find(
-                {"user_id": uid, "date": today_iso}
-            ).to_list(200),
-            get_collection("fitness_logs").find(
-                {"user_id": uid, "date": today_iso}
-            ).to_list(200),
-            get_collection("doctor_visits").find(
-                {
-                    "user_id": uid,
-                    "next_followup_date": {"$gte": today_iso, "$lte": followup_end},
-                }
-            ).sort("next_followup_date", 1).limit(20).to_list(20),
-        )
+    (
+        today_work,
+        today_study,
+        today_walk,
+        today_budget,
+        today_fitness,
+        today_project,
+        followups,
+    ) = await asyncio.gather(
+        get_collection("work_logs").find(
+            {"user_id": uid, "date": today_iso}
+        ).to_list(200),
+        get_collection("study_logs").find(
+            {"user_id": uid, "date": today_iso}
+        ).to_list(200),
+        get_collection("walk_logs").find(
+            {"user_id": uid, "date": today_iso}
+        ).to_list(200),
+        get_collection("budget_logs").find(
+            {"user_id": uid, "date": today_iso}
+        ).to_list(200),
+        get_collection("fitness_logs").find(
+            {"user_id": uid, "date": today_iso}
+        ).to_list(200),
+        get_collection("project_logs").find(
+            {"user_id": uid, "date": today_iso}
+        ).to_list(200),
+        get_collection("doctor_visits").find(
+            {
+                "user_id": uid,
+                "next_followup_date": {"$gte": today_iso, "$lte": followup_end},
+            }
+        ).sort("next_followup_date", 1).limit(20).to_list(20),
     )
 
     # Monthly budget totals.
@@ -434,6 +483,7 @@ async def dashboard_overview(
         trend_expense,
         trend_income,
         trend_workout,
+        trend_project,
         study_dates,
         walk_dates,
     ) = await asyncio.gather(
@@ -450,6 +500,7 @@ async def dashboard_overview(
             {"type": "income"},
         ),
         _sum_by_date("fitness_logs", uid, trend_start, today_iso, "date", "workout_mins"),
+        _sum_by_date("project_logs", uid, trend_start, today_iso, "date", "hours"),
         get_collection("study_logs").aggregate(
             [
                 {
@@ -513,6 +564,7 @@ async def dashboard_overview(
             sum(int(log.get("workout_mins", 0)) for log in today_fitness)
         ),
         "clean_diet": any(bool(log.get("clean_diet")) for log in today_fitness),
+        "project_hours": _round(sum(float(log.get("hours", 0)) for log in today_project)),
     }
 
     # Pending today accountability checks.
@@ -522,6 +574,7 @@ async def dashboard_overview(
         ("walk_logs", "Walk / steps", bool(today_walk)),
         ("budget_logs", "Budget entry", bool(today_budget)),
         ("fitness_logs", "Fitness & diet", bool(today_fitness)),
+        ("project_logs", "Project works", bool(today_project)),
     ]
     pending_logs = [
         {
@@ -546,6 +599,7 @@ async def dashboard_overview(
         "expenses_inr": [_round(trend_expense.get(d, 0)) for d in trend_dates],
         "income_inr": [_round(trend_income.get(d, 0)) for d in trend_dates],
         "workout_mins": [int(trend_workout.get(d, 0)) for d in trend_dates],
+        "project_hours": [_round(trend_project.get(d, 0)) for d in trend_dates],
     }
 
     upcoming_followups = []
@@ -556,10 +610,12 @@ async def dashboard_overview(
             item["days_until"] = (DateType.fromisoformat(followup_date) - target).days
         upcoming_followups.append(item)
 
+    weekly_project_hours = _round(sum(trend_7d["project_hours"]))
     return {
         "date": today_iso,
         "currency": "INR",
         "today_totals": today_totals,
+        "weekly_project_hours": weekly_project_hours,
         "monthly_budget": {
             "month": month,
             "income_inr": monthly_income,

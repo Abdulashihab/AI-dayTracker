@@ -68,7 +68,7 @@ function PreviewItem({ item, index, onChange, onRemove }) {
             ) : (
               <input
                 type={f.type}
-                step={f.step}
+                step={f.type === 'number' ? 'any' : undefined}
                 value={item.data[f.name] ?? ''}
                 onChange={(e) => updateField(f.name, f.type === 'number' ? (e.target.value === '' ? '' : Number(e.target.value)) : e.target.value)}
                 className="w-full rounded-lg border border-white/10 bg-[#111827] px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-emerald-500/60"
@@ -102,7 +102,7 @@ export default function AiQuickLog({ onSaved }) {
     setSuccess('')
     setParsing(true)
     try {
-      const res = await api.post('/api/ai/parse-log', { text: text.trim(), date: todayISO() })
+      const res = await api.post('/ai/parse-log', { text: text.trim(), date: todayISO() })
       setItems(res.items || [])
       setSummary(res.summary || '')
       setWarnings(res.warnings || [])
@@ -123,7 +123,7 @@ export default function AiQuickLog({ onSaved }) {
     setSuccess('')
     setSaving(true)
     try {
-      const res = await api.post('/api/ai/save-parsed', { items })
+      const res = await api.post('/ai/save-parsed', { items })
       setSuccess(`Saved ${res.count} log${res.count === 1 ? '' : 's'} across your trackers!`)
       setItems([])
       setText('')

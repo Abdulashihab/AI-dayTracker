@@ -14,7 +14,7 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
-# All six tracking collections use user_id + date indexes.
+# All tracking collections use user_id + date indexes.
 # doctor_visits additionally indexes visit_date (its spec date field) and mirrors `date`.
 TRACKING_COLLECTIONS: tuple[str, ...] = (
     "work_logs",
@@ -23,6 +23,7 @@ TRACKING_COLLECTIONS: tuple[str, ...] = (
     "budget_logs",
     "fitness_logs",
     "doctor_visits",
+    "project_logs",
 )
 
 _client: AsyncIOMotorClient | None = None

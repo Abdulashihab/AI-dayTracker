@@ -2,6 +2,7 @@ import React from 'react'
 import {
   Area,
   Bar,
+  BarChart,
   CartesianGrid,
   Cell,
   ComposedChart,
@@ -100,11 +101,12 @@ export function ExpenseDonutChart({ expenses = [], total = 0 }) {
   )
 }
 
-export function DutyStudyChart({ trend }) {
+export function DutyStudyChart({ trend, showProject = false }) {
   const data = (trend?.dates || []).map((d, i) => ({
     day: formatDate(d, { weekday: 'short' }),
     'Duty Hours': trend.duty_hours?.[i] || 0,
     'Study Hours': trend.study_hours?.[i] || 0,
+    'Project Hours': trend.project_hours?.[i] || 0,
   }))
   if (!data.length) return <EmptyChart />
 
@@ -121,13 +123,18 @@ export function DutyStudyChart({ trend }) {
               <stop offset="0%" stopColor="#10B981" stopOpacity={0.95} />
               <stop offset="100%" stopColor="#10B981" stopOpacity={0.55} />
             </linearGradient>
+            <linearGradient id="projectGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#60A5FA" stopOpacity={0.95} />
+              <stop offset="100%" stopColor="#60A5FA" stopOpacity={0.5} />
+            </linearGradient>
           </defs>
           <CartesianGrid strokeDasharray="3 5" stroke="rgba(255,255,255,0.06)" vertical={false} />
           <XAxis dataKey="day" tick={{ fill: '#64748B', fontSize: 11 }} axisLine={false} tickLine={false} />
           <YAxis tick={{ fill: '#64748B', fontSize: 11 }} axisLine={false} tickLine={false} unit="h" />
           <Tooltip content={<DarkTooltip formatter={(v) => `${v}h`} />} cursor={{ fill: 'rgba(255,255,255,0.03)' }} />
           <Area type="monotone" dataKey="Duty Hours" stroke="#818CF8" strokeWidth={2.5} fill="url(#dutyGrad)" />
-          <Bar dataKey="Study Hours" fill="url(#studyGrad)" radius={[6, 6, 0, 0]} barSize={18} />
+          <Bar dataKey="Study Hours" fill="url(#studyGrad)" radius={[6, 6, 0, 0]} barSize={showProject ? 14 : 18} />
+          {showProject && <Bar dataKey="Project Hours" fill="url(#projectGrad)" radius={[6, 6, 0, 0]} barSize={14} />}
         </ComposedChart>
       </ResponsiveContainer>
     </div>
@@ -155,6 +162,41 @@ export function WeightWalkChart({ data = [] }) {
           <Area yAxisId="km" type="monotone" dataKey="Walking (km)" stroke="#22D3EE" strokeWidth={2.5} fill="url(#walkGrad)" connectNulls />
           <Line yAxisId="kg" type="monotone" dataKey="Weight (kg)" stroke="#F472B6" strokeWidth={2.5} dot={{ r: 3, fill: '#F472B6', strokeWidth: 0 }} connectNulls />
         </ComposedChart>
+      </ResponsiveContainer>
+    </div>
+  )
+}
+
+export function ProjectBreakdownChart({ projects = [] }) {
+  const totals = Object.entries(
+    projects.reduce((acc, p) => {
+      const name = p.project_name || 'Untitled project'
+      acc[name] = (acc[name] || 0) + Number(p.hours || 0)
+      return acc
+    }, {}),
+  )
+    .map(([name, hours]) => ({ name, hours: Math.round(hours * 100) / 100 }))
+    .sort((a, b) => b.hours - a.hours)
+    .slice(0, 7)
+
+  if (!totals.length) {
+    return <EmptyChart message="Log project work to see hours by project." />
+  }
+
+  return (
+    <div className="h-[250px]">
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={totals} layout="vertical" margin={{ top: 4, right: 16, left: 10, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 5" stroke="rgba(255,255,255,0.06)" horizontal={false} />
+          <XAxis type="number" tick={{ fill: '#64748B', fontSize: 11 }} axisLine={false} tickLine={false} unit="h" />
+          <YAxis type="category" dataKey="name" width={130} tick={{ fill: '#94A3B8', fontSize: 11 }} axisLine={false} tickLine={false} />
+          <Tooltip content={<DarkTooltip formatter={(v) => `${v}h`} />} cursor={{ fill: 'rgba(255,255,255,0.03)' }} />
+          <Bar dataKey="hours" name="Project Hours" radius={[0, 6, 6, 0]} barSize={20}>
+            {totals.map((entry, i) => (
+              <Cell key={entry.name} fill={PALETTE[i % PALETTE.length]} />
+            ))}
+          </Bar>
+        </BarChart>
       </ResponsiveContainer>
     </div>
   )

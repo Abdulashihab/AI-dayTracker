@@ -18,6 +18,7 @@ export default function KpiCard({
   const Wrapper = interactive ? 'button' : 'div'
   return (
     <Wrapper
+      type={interactive ? 'button' : undefined}
       onClick={onClick}
       className={`glass-card group relative overflow-hidden p-5 text-left ${
         interactive ? 'glass-card-hover cursor-pointer' : ''

@@ -50,6 +50,7 @@ Allowed module names and their fields (include only fields the user stated or th
 4. "budget_logs": date, type ("income" or "expense"), category (string), amount_inr (number), note (string)
 5. "fitness_logs": date, weight_kg (number), workout_type (string), workout_mins (integer), clean_diet (boolean), meals_summary (string)
 6. "doctor_visits": visit_date, doctor_name (string), hospital_clinic (string), reason (string), prescription_notes (string), next_followup_date (ISO date)
+7. "project_logs": date, project_name (string), hours (number), task_summary (string), status ("in_progress" | "completed" | "blocked"), repo_or_link (string or URL)
 
 Strict rules:
 - Use only numbers for numeric fields; strip units like "h", "hrs", "km", "rs", "₹", "steps".
@@ -59,6 +60,7 @@ Strict rules:
 - "walked X km / X steps" => walk_logs.
 - "gym/workout/weighed/clean diet" => fitness_logs.
 - "doctor/visit/clinic/hospital/prescription/follow-up" => doctor_visits.
+- "built/developed/coded/worked on <project> for Xh", "fixed bug", "deployed", "PR", "repo" => project_logs with project_name extracted from the project/app name, hours as a number, and task_summary describing the work. Default status "in_progress"; use "completed" only if explicitly finished and "blocked" if explicitly stuck.
 - Never invent facts or duplicate entries. If nothing can be extracted, return {{"items": [], "summary": "No log items detected."}}.
 - All dates must be ISO YYYY-MM-DD strings."""
 

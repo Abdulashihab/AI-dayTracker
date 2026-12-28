@@ -95,8 +95,10 @@ function AppShell() {
   }, [token])
 
   const navigate = useCallback((nextRoute) => {
-    setRoute(nextRoute)
-    const path = routeToPath(nextRoute)
+    // Accept both bare module keys ("work_logs") and prefixed routes ("tracker:work_logs").
+    const normalized = MODULES[nextRoute] ? `tracker:${nextRoute}` : nextRoute
+    setRoute(normalized)
+    const path = routeToPath(normalized)
     if (window.location.pathname !== path) window.history.pushState({}, '', path)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])

@@ -7,6 +7,7 @@ import {
   Stethoscope,
   LayoutDashboard,
   BarChart3,
+  FolderGit2,
 } from 'lucide-react'
 import { formatDate, formatHours, formatINR, formatNumber } from './format'
 
@@ -22,6 +23,7 @@ export const MODULE_ORDER = [
   'budget_logs',
   'fitness_logs',
   'doctor_visits',
+  'project_logs',
 ]
 
 export const MODULES = {
@@ -41,13 +43,13 @@ export const MODULES = {
       { name: 'date', label: 'Date', type: 'date', required: true },
       { name: 'shift_start', label: 'Shift Start', type: 'time' },
       { name: 'shift_end', label: 'Shift End', type: 'time' },
-      { name: 'actual_hours', label: 'Actual Hours', type: 'number', step: '0.5', min: 0, max: 24, placeholder: '9' },
-      { name: 'overtime_hours', label: 'Overtime Hours', type: 'number', step: '0.5', min: 0, max: 24, placeholder: '0' },
+      { name: 'actual_hours', label: 'Actual Hours', type: 'number', step: 'any', min: 0, max: 24, placeholder: '9' },
+      { name: 'overtime_hours', label: 'Overtime Hours', type: 'number', step: 'any', min: 0, max: 24, placeholder: '0' },
       {
         name: 'shift_type',
         label: 'Shift Type',
         type: 'select',
-        options: ['General', 'Day Shift', 'Night Shift', 'Remote', 'Weekend', 'On-call'],
+        options: ['General', 'Day Shift', 'Night Shift', 'Split Shift', 'Remote', 'Weekend', 'On-call'],
       },
       { name: 'notes', label: 'Notes', type: 'textarea', placeholder: 'Anything worth remembering…' },
     ],
@@ -72,7 +74,7 @@ export const MODULES = {
     fields: [
       { name: 'date', label: 'Date', type: 'date', required: true },
       { name: 'subject', label: 'Subject', type: 'text', placeholder: 'Linux, Python, DSA…' },
-      { name: 'hours', label: 'Hours', type: 'number', step: '0.25', min: 0, max: 24, placeholder: '2' },
+      { name: 'hours', label: 'Hours', type: 'number', step: 'any', min: 0, max: 24, placeholder: '2' },
       { name: 'topic', label: 'Topic', type: 'text', placeholder: 'Process management' },
       { name: 'completed', label: 'Goal Completed', type: 'checkbox' },
     ],
@@ -93,9 +95,9 @@ export const MODULES = {
     description: 'Distance, duration & daily steps',
     fields: [
       { name: 'date', label: 'Date', type: 'date', required: true },
-      { name: 'distance_km', label: 'Distance (km)', type: 'number', step: '0.1', min: 0, placeholder: '4.5' },
-      { name: 'duration_mins', label: 'Duration (mins)', type: 'number', step: '1', min: 0, placeholder: '45' },
-      { name: 'steps', label: 'Steps', type: 'number', step: '1', min: 0, placeholder: '6500' },
+      { name: 'distance_km', label: 'Distance (km)', type: 'number', step: 'any', min: 0, placeholder: '4.5' },
+      { name: 'duration_mins', label: 'Duration (mins)', type: 'number', step: 'any', min: 0, placeholder: '45' },
+      { name: 'steps', label: 'Steps', type: 'number', step: 'any', min: 0, placeholder: '6500' },
     ],
     summary: (doc) => `${Number(doc.distance_km || 0).toFixed(1)} km · ${formatNumber(doc.steps)} steps`,
     pills: (doc) => [doc.duration_mins ? `${doc.duration_mins} mins` : null].filter(Boolean),
@@ -124,7 +126,7 @@ export const MODULES = {
           'Entertainment', 'Education', 'Salary', 'Freelance', 'Investment', 'Other',
         ],
       },
-      { name: 'amount_inr', label: 'Amount (₹)', type: 'number', step: '1', min: 0.01, placeholder: '200', required: true },
+      { name: 'amount_inr', label: 'Amount (₹)', type: 'number', step: 'any', min: 0.01, placeholder: '200', required: true },
       { name: 'note', label: 'Note', type: 'text', placeholder: 'Lunch, cab, salary…' },
     ],
     summary: (doc) => `${doc.type === 'income' ? '+' : '−'}${formatINR(doc.amount_inr)} · ${doc.category || 'Other'}`,
@@ -144,9 +146,9 @@ export const MODULES = {
     description: 'Weight, workouts & clean diet',
     fields: [
       { name: 'date', label: 'Date', type: 'date', required: true },
-      { name: 'weight_kg', label: 'Weight (kg)', type: 'number', step: '0.1', min: 0, placeholder: '72.5' },
-      { name: 'workout_type', label: 'Workout', type: 'text', placeholder: 'Strength, cardio, yoga…' },
-      { name: 'workout_mins', label: 'Workout Mins', type: 'number', step: '1', min: 0, placeholder: '45' },
+      { name: 'weight_kg', label: 'Weight (kg)', type: 'number', step: 'any', min: 0, placeholder: '72.5' },
+      { name: 'workout_type', label: 'Workout Time', type: 'select', options: ['morning', 'evening', 'night'] },
+      { name: 'workout_mins', label: 'Workout Mins', type: 'number', step: 'any', min: 0, placeholder: '45' },
       { name: 'clean_diet', label: 'Clean Diet Followed', type: 'checkbox' },
       { name: 'meals_summary', label: 'Meals Summary', type: 'textarea', placeholder: 'Breakfast, lunch, dinner…' },
     ],
@@ -180,6 +182,34 @@ export const MODULES = {
     summary: (doc) => `${doc.doctor_name}${doc.hospital_clinic ? ` · ${doc.hospital_clinic}` : ''}`,
     pills: (doc) => [doc.reason, doc.next_followup_date ? `Follow-up ${formatDate(doc.next_followup_date, { day: 'numeric', month: 'short' })}` : null].filter(Boolean),
   },
+  project_logs: {
+    key: 'project_logs',
+    label: 'Project Works',
+    short: 'Projects',
+    icon: FolderGit2,
+    color: '#60A5FA',
+    ring: 'ring-blue-500/30',
+    text: 'text-blue-400',
+    bg: 'bg-blue-500/15',
+    gradient: 'from-blue-500/25 via-blue-500/5 to-transparent',
+    dateField: 'date',
+    description: 'Side projects, builds & delivery status',
+    fields: [
+      { name: 'date', label: 'Date', type: 'date', required: true },
+      { name: 'project_name', label: 'Project Name', type: 'text', placeholder: 'Dualsky Voice Agent', required: true },
+      { name: 'hours', label: 'Hours', type: 'number', step: 'any', min: 0, max: 24, placeholder: '2' },
+      {
+        name: 'status',
+        label: 'Status',
+        type: 'select',
+        options: ['in_progress', 'completed', 'blocked'],
+      },
+      { name: 'task_summary', label: 'Task Summary', type: 'textarea', placeholder: 'What did you build or fix?' },
+      { name: 'repo_or_link', label: 'Repo / Link', type: 'text', placeholder: 'https://github.com/...' },
+    ],
+    summary: (doc) => `${formatHours(doc.hours)} · ${doc.project_name}`,
+    pills: (doc) => [doc.status?.replace('_', ' '), doc.repo_or_link].filter(Boolean),
+  },
 }
 
 export const NAV_ITEMS = [
@@ -198,4 +228,5 @@ export const EXAMPLE_PROMPTS = [
   'Worked 9h shift with 1h overtime, studied Linux 1.5h, walked 6500 steps',
   'Salary ₹45000, gym 45 mins, weighed 72.4kg, clean diet',
   'Visited Dr. Rao cardiology today, follow-up on 2027-01-15',
+  'Built Dualsky voice agent for 2h, status in_progress',
 ]

@@ -129,6 +129,12 @@ export default function TrackerPage({ moduleKey, onQuickAdd }) {
           { label: 'With Prescriptions', value: formatNumber(logs.filter((d) => d.prescription_notes).length) },
         ]
       }
+      case 'project_logs':
+        return [
+          { label: 'Total Project Hours', value: `${formatNumber(sum((d) => d.hours), 1)}h` },
+          { label: 'Completed Tasks', value: formatNumber(logs.filter((d) => d.status === 'completed').length) },
+          { label: 'In Progress / Blocked', value: `${formatNumber(logs.filter((d) => d.status === 'in_progress').length)} / ${formatNumber(logs.filter((d) => d.status === 'blocked').length)}` },
+        ]
       default:
         return []
     }
@@ -285,7 +291,7 @@ export default function TrackerPage({ moduleKey, onQuickAdd }) {
               <tbody className="divide-y divide-white/[0.05]">
                 {filtered.map((doc) => {
                   const pills = spec.pills(doc)
-                  const extraNotes = doc.notes || doc.note || doc.meals_summary || doc.prescription_notes || doc.reason
+                  const extraNotes = doc.notes || doc.note || doc.meals_summary || doc.prescription_notes || doc.reason || doc.task_summary
                   return (
                     <tr key={doc.id} className="transition hover:bg-white/[0.03]">
                       <td className="whitespace-nowrap px-5 py-3.5">
@@ -323,7 +329,7 @@ export default function TrackerPage({ moduleKey, onQuickAdd }) {
           <div className="space-y-3 md:hidden">
             {filtered.map((doc) => {
               const pills = spec.pills(doc)
-              const extraNotes = doc.notes || doc.note || doc.meals_summary || doc.prescription_notes || doc.reason
+              const extraNotes = doc.notes || doc.note || doc.meals_summary || doc.prescription_notes || doc.reason || doc.task_summary
               return (
                 <div key={doc.id} className="glass-card p-4">
                   <div className="flex items-start justify-between gap-2">
