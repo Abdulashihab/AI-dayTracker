@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react'
 import { api } from '../lib/api'
+import { notifyAiCoach } from '../lib/aiCoachEvents'
 import { EXAMPLE_PROMPTS, MODULES } from '../lib/constants'
 import { todayISO } from '../lib/format'
 import { useData } from '../context/DataContext'
@@ -124,6 +125,13 @@ export default function AiQuickLog({ onSaved }) {
     setSaving(true)
     try {
       const res = await api.post('/ai/save-parsed', { items })
+      if (Array.isArray(res?.saved)) {
+        for (const item of res.saved) {
+          if (item?.document && item.document.ai_evaluation) {
+            notifyAiCoach(item.document.ai_evaluation, { module: item.module })
+          }
+        }
+      }
       setSuccess(`Saved ${res.count} log${res.count === 1 ? '' : 's'} across your trackers!`)
       setItems([])
       setText('')

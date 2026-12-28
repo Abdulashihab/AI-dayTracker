@@ -17,11 +17,13 @@ try:
     from backend.config import settings
     from backend.db import get_collection
     from backend.routes_logs import MODULES, prepare_document, serialize_doc, today_ist
+    from backend.ai_evaluator import evaluate_entry, get_monthly_expenses
 except ImportError:
     from auth import get_current_user
     from config import settings
     from db import get_collection
     from routes_logs import MODULES, prepare_document, serialize_doc, today_ist
+    from ai_evaluator import evaluate_entry, get_monthly_expenses
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/ai", tags=["ai"])
@@ -246,6 +248,25 @@ async def save_parsed_logs(
         doc = prepare_document(normalized["data"], uid, spec)
         doc["created_at"] = now
         doc["updated_at"] = now
+        # AI Coach evaluation for AI-parsed saves (stored on the doc).
+        entry_data = {
+            k: v
+            for k, v in doc.items()
+            if k not in {"user_id", "created_at", "updated_at"}
+        }
+        user_ctx: dict = {
+            "user_id": uid,
+            "currency": "INR",
+            "date": str(doc.get(spec.date_field) or fallback_date.isoformat()),
+        }
+        if spec.name == "budget_logs":
+            user_ctx["monthly_expenses"] = await get_monthly_expenses(uid)
+        try:
+            doc["ai_evaluation"] = await evaluate_entry(spec.name, entry_data, user_ctx)
+        except Exception:
+            logger.warning(
+                "AI evaluation skipped for %s", spec.name, exc_info=True
+            )
         result = await get_collection(spec.name).insert_one(doc)
         doc["_id"] = result.inserted_id
         saved.append({"module": spec.name, "document": serialize_doc(doc)})

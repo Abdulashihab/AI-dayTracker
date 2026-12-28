@@ -17,9 +17,11 @@ from pydantic import BaseModel, ConfigDict, Field
 try:
     from backend.auth import get_current_user
     from backend.db import get_collection
+    from backend.ai_evaluator import evaluate_entry, get_monthly_expenses
 except ImportError:
     from auth import get_current_user
     from db import get_collection
+    from ai_evaluator import evaluate_entry, get_monthly_expenses
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["logs"])
@@ -303,6 +305,29 @@ def register_module_routes(spec: ModuleSpec) -> None:
             now = datetime.now(timezone.utc)
             doc["created_at"] = now
             doc["updated_at"] = now
+            # AI Coach evaluation for newly created logs (stored on the doc).
+            entry_data = {
+                k: v
+                for k, v in doc.items()
+                if k not in {"user_id", "created_at", "updated_at"}
+            }
+            user_ctx: dict = {
+                "user_id": current_user["user_id"],
+                "currency": "INR",
+                "date": str(doc.get(module.date_field) or today_ist()),
+            }
+            if module.name == "budget_logs":
+                user_ctx["monthly_expenses"] = await get_monthly_expenses(
+                    user_ctx["user_id"]
+                )
+            try:
+                doc["ai_evaluation"] = await evaluate_entry(
+                    module.name, entry_data, user_ctx
+                )
+            except Exception:
+                logger.warning(
+                    "AI evaluation skipped for %s", module.name, exc_info=True
+                )
             result = await get_collection(collection_name).insert_one(doc)
             doc["_id"] = result.inserted_id
             return serialize_doc(doc)

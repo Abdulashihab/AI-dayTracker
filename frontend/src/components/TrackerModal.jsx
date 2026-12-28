@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { AlertCircle, Loader2, Save, X } from 'lucide-react'
 import { api } from '../lib/api'
+import { notifyAiCoach } from '../lib/aiCoachEvents'
 import { MODULES } from '../lib/constants'
 import { todayISO } from '../lib/format'
 import { useData } from '../context/DataContext'
@@ -63,8 +64,10 @@ export default function TrackerModal({ moduleKey, entry = null, onClose, onSaved
 
     setBusy(true)
     try {
-      if (entry?.id) await api.put(`/${moduleKey}/${entry.id}`, payload)
-      else await api.post(`/${moduleKey}`, payload)
+      let res
+      if (entry?.id) res = await api.put(`/${moduleKey}/${entry.id}`, payload)
+      else res = await api.post(`/${moduleKey}`, payload)
+      if (res && res.ai_evaluation) notifyAiCoach(res.ai_evaluation, { module: moduleKey })
       bump()
       onSaved?.()
       onClose()

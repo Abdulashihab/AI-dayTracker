@@ -9,8 +9,10 @@ import {
   FolderGit2,
   Footprints,
   HeartPulse,
+  Loader2,
   Plus,
   RefreshCw,
+  Sparkles,
   Stethoscope,
   Target,
   TrendingUp,
@@ -39,10 +41,17 @@ import AccountabilityBanner from '../components/AccountabilityBanner'
 import KpiCard from '../components/KpiCard'
 import { DutyStudyChart, ExpenseDonutChart, WeightWalkChart } from '../components/Charts'
 
+const RATING_STYLES = {
+  good: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
+  warning: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+  alert: 'border-rose-500/30 bg-rose-500/10 text-rose-300',
+}
+
 export default function Dashboard({ onQuickAdd, onOpenTracker }) {
   const { user } = useAuth()
   const { overview, loadingOverview, overviewError, refreshKey, refreshOverview } = useData()
   const [aux, setAux] = useState({ budget: [], fitness: [], walk: [], projects: [] })
+  const [review, setReview] = useState({ loading: false, error: '', data: null })
 
   useEffect(() => {
     let active = true
@@ -116,6 +125,16 @@ export default function Dashboard({ onQuickAdd, onOpenTracker }) {
     ? Math.round((Number(budget.expenses_inr || 0) / Number(budget.income_inr)) * 100)
     : 0
 
+  async function runDailyReview() {
+    setReview({ loading: true, error: '', data: null })
+    try {
+      const res = await api.post('/ai/daily-review')
+      setReview({ loading: false, error: '', data: res })
+    } catch (err) {
+      setReview({ loading: false, error: err.message, data: null })
+    }
+  }
+
   return (
     <div className="space-y-5 sm:space-y-6">
       {/* Mobile greeting */}
@@ -139,6 +158,65 @@ export default function Dashboard({ onQuickAdd, onOpenTracker }) {
       )}
 
       <AiQuickLog onSaved={refreshOverview} />
+
+      {/* AI Coach Insights */}
+      <section className="glass-card p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="font-display text-sm font-bold text-white">AI Coach Insights</h3>
+            <p className="text-[11px] text-slate-500">Full day AI review across all trackers</p>
+          </div>
+          <button onClick={runDailyReview} disabled={review.loading} className="btn-primary">
+            {review.loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+            {review.loading ? 'Reviewing…' : 'Run Full Day AI Review'}
+          </button>
+        </div>
+
+        {review.loading && (
+          <div className="flex items-center gap-2 text-sm text-slate-400">
+            <Loader2 className="h-4 w-4 animate-spin text-emerald-400" /> Generating AI review…
+          </div>
+        )}
+        {review.error && (
+          <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
+            <AlertCircle className="h-4 w-4" /> {review.error}
+          </div>
+        )}
+        {!review.loading && !review.error && !review.data && (
+          <p className="text-[11px] text-slate-500">Log something today to generate coaching feedback.</p>
+        )}
+        {review.data && (
+          <div className="mt-4 space-y-3">
+            <p className="text-xs text-slate-300">{review.data.summary}</p>
+            {Array.isArray(review.data.entries) && review.data.entries.length > 0 ? (
+              review.data.entries.map((entry, i) => {
+                const m = MODULES[entry.module]
+                const moduleLabel = m ? m.label : entry.module
+                const rating = entry.rating || 'warning'
+                const style = RATING_STYLES[rating] || RATING_STYLES.warning
+                const isLatest = i === review.data.entries.length - 1
+                return (
+                  <div
+                    key={`${entry.module}-${i}`}
+                    className={`rounded-xl border p-3.5 ${isLatest ? 'border-emerald-500/40 bg-white/[0.04]' : 'border-white/[0.07] bg-white/[0.02]'}`}
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-semibold text-white">{moduleLabel}</span>
+                      {entry.entry_summary && <span className="text-[11px] text-slate-400">{entry.entry_summary}</span>}
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${style}`}>{rating}</span>
+                      {isLatest && <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">Latest</span>}
+                    </div>
+                    {entry.feedback && <p className="mt-1.5 text-[11px] text-slate-300">{entry.feedback}</p>}
+                    {entry.action_tip && <p className="mt-1 text-[10px] text-slate-500">{entry.action_tip}</p>}
+                  </div>
+                )
+              })
+            ) : (
+              <p className="text-[11px] text-slate-500">No coaching entries for today.</p>
+            )}
+          </div>
+        )}
+      </section>
 
       {overview ? (
         <>

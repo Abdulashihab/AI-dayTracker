@@ -6,6 +6,7 @@ import { MODULE_ORDER, MODULES } from './lib/constants'
 import Landing from './components/Landing'
 import Layout from './components/Layout'
 import TrackerModal from './components/TrackerModal'
+import ToastHost from './components/AiCoachToast'
 import Dashboard from './pages/Dashboard'
 import TrackerPage from './pages/TrackerPage'
 import AnalyticsPage from './pages/AnalyticsPage'
@@ -156,6 +157,7 @@ function AppShell() {
           onClose={() => setModal(null)}
         />
       )}
+      <ToastHost />
     </>
   )
 }

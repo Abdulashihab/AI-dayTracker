@@ -33,6 +33,28 @@ const FILTER_MODES = [
   { id: 'range', label: 'Date Range' },
 ]
 
+const AI_EVAL_STYLES = {
+  good: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
+  warning: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+  alert: 'border-rose-500/30 bg-rose-500/10 text-rose-300',
+}
+
+function AiEvaluationNote({ evaluation }) {
+  if (!evaluation) return null
+  const rating = evaluation.rating || 'warning'
+  const style = AI_EVAL_STYLES[rating] || AI_EVAL_STYLES.warning
+  const label = String(rating).charAt(0).toUpperCase() + String(rating).slice(1)
+  return (
+    <div className="mt-1.5 rounded-xl border border-white/[0.07] bg-[#0B1220]/70 p-2.5">
+      <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${style}`}>
+        {label}
+      </span>
+      {evaluation.feedback && <p className="mt-1.5 text-[11px] text-slate-300">{evaluation.feedback}</p>}
+      {evaluation.action_tip && <p className="mt-1 text-[10px] text-slate-500">{evaluation.action_tip}</p>}
+    </div>
+  )
+}
+
 export default function TrackerPage({ moduleKey, onQuickAdd }) {
   const spec = MODULES[moduleKey]
   const Icon = spec.icon
@@ -304,6 +326,7 @@ export default function TrackerPage({ moduleKey, onQuickAdd }) {
                           {pills.map((p, i) => <span key={i} className="rounded-md bg-white/[0.05] px-2 py-0.5 text-[10px] text-slate-300">{p}</span>)}
                           {extraNotes && <span className="block w-full truncate text-[11px] text-slate-500" title={extraNotes}>{extraNotes}</span>}
                         </div>
+                        <AiEvaluationNote evaluation={doc.ai_evaluation} />
                       </td>
                       <td className="whitespace-nowrap px-5 py-3.5 text-right">
                         <button onClick={() => onQuickAdd(moduleKey, doc)} className="btn-ghost p-2 hover:text-emerald-300" title="Edit">
@@ -350,6 +373,7 @@ export default function TrackerPage({ moduleKey, onQuickAdd }) {
                       {extraNotes && <p className="w-full text-xs text-slate-500">{extraNotes}</p>}
                     </div>
                   )}
+                  <AiEvaluationNote evaluation={doc.ai_evaluation} />
                 </div>
               )
             })}

@@ -12,10 +12,11 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 try:
-    from backend import ai_parser, auth, routes_logs
+    from backend import ai_evaluator, ai_parser, auth, routes_logs
     from backend.config import settings
     from backend.db import close_db, connect_db, create_indexes, get_db
 except ImportError:
+    import ai_evaluator
     import ai_parser
     import auth
     import routes_logs
@@ -55,6 +56,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(routes_logs.router)
 app.include_router(ai_parser.router)
+app.include_router(ai_evaluator.router)
 
 
 @app.get("/api/health", tags=["health"])
