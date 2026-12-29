@@ -82,6 +82,32 @@ def _hash_otp(identifier: str, code: str) -> str:
     ).hexdigest()
 
 
+def _phone_last10(raw: str) -> str:
+    """Extract the last 10 digits of a phone number (strips +, spaces, dashes...)."""
+    digits = re.sub(r"\D", "", raw or "")
+    if len(digits) > 10:
+        return digits[-10:]
+    return digits
+
+
+def _find_telegram_chat_id(identifier: str) -> str | None:
+    """Look up the Telegram chat id for an identifier.
+
+    Map keys may be stored in raw forms (+91 98765 43210, 919876543210, 9876543210).
+    Compare by the last 10 digits as a fallback.
+    """
+    chat_id = settings.ADMIN_TELEGRAM_MAP.get(identifier)
+    if chat_id:
+        return chat_id
+    if "@" in identifier:
+        return None
+    target = _phone_last10(identifier)
+    for key, value in settings.ADMIN_TELEGRAM_MAP.items():
+        if _phone_last10(key) == target:
+            return value
+    return None
+
+
 def _send_telegram(chat_id: str, code: str) -> None:
     text = (
         "<b>AI DayTracker</b>\n"
@@ -95,9 +121,26 @@ def _send_telegram(chat_id: str, code: str) -> None:
                 url,
                 data={"chat_id": chat_id, "text": text, "parse_mode": "HTML"},
             )
-            resp.raise_for_status()
-            body = resp.json()
+            if resp.status_code >= 400:
+                logger.error(
+                    "Telegram sendMessage failed: chat_id=%s, HTTP status=%s, response=%s",
+                    chat_id,
+                    resp.status_code,
+                    resp.text[:500],
+                )
+                raise RuntimeError(
+                    f"Telegram API error: HTTP {resp.status_code}: {resp.text[:200]}"
+                )
+            try:
+                body = resp.json()
+            except ValueError:
+                body = {}
             if not body.get("ok"):
+                logger.error(
+                    "Telegram API error (ok=false): chat_id=%s, response=%s",
+                    chat_id,
+                    body,
+                )
                 raise RuntimeError(f"Telegram API error: {body.get('description')}")
     except (httpx.HTTPError, ValueError, RuntimeError) as exc:
         logger.exception("Telegram OTP delivery failed")
@@ -160,7 +203,7 @@ async def send_otp(
     Resolution order: Telegram Bot (whitelisted admins) -> SMTP Email -> Fast2SMS
     -> development console fallback (never enabled in production).
     """
-    chat_id = settings.ADMIN_TELEGRAM_MAP.get(identifier)
+    chat_id = _find_telegram_chat_id(identifier)
     if chat_id and settings.TELEGRAM_BOT_TOKEN:
         await asyncio.to_thread(_send_telegram, chat_id, code)
         return {"channel": "telegram", "provider": "telegram_bot"}
